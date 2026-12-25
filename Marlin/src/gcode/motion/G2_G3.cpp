@@ -240,9 +240,6 @@ void plan_arc(
 
   // Add hints to help optimize the move
   PlannerHints hints;
-  #if ENABLED(FEEDRATE_SCALING)
-    hints.inv_duration = (scaled_fr_mm_s / flat_mm) * segments;
-  #endif
 
   /**
    * Vector rotation by transformation matrix: r is the original vector, r_T is the rotated vector,
@@ -373,10 +370,6 @@ void plan_arc(
 
       motion.apply_limits(raw);
 
-      #if HAS_LEVELING && !PLANNER_LEVELING
-        planner.apply_leveling(raw);
-      #endif
-
       // calculate safe speed for stopping by the end of the arc
       const float arc_mm_remaining = flat_mm - segment_mm * i;
       hints.safe_exit_speed_sqr = _MIN(limiting_speed_sqr, 2 * limiting_accel * arc_mm_remaining);
@@ -392,10 +385,6 @@ void plan_arc(
   raw = cart;
 
   motion.apply_limits(raw);
-
-  #if HAS_LEVELING && !PLANNER_LEVELING
-    planner.apply_leveling(raw);
-  #endif
 
   hints.curve_radius = 0;
   hints.safe_exit_speed_sqr = 0.0f;

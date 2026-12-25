@@ -1076,6 +1076,22 @@ static_assert(COUNT(arm) == LOGICAL_AXES, "AXIS_RELATIVE_MODES must contain " _L
 #endif
 
 /**
+ * The chamber fan is one of the fans counted by FAN_COUNT, so its index
+ * must be within FAN_COUNT or set_fan_speed() silently ignores it.
+ */
+#if ENABLED(CHAMBER_FAN)
+  #ifdef CHAMBER_FAN_INDEX
+    #define _CHAMBER_FAN_INDEX CHAMBER_FAN_INDEX
+  #else
+    #define _CHAMBER_FAN_INDEX HOTENDS
+  #endif
+  #if _CHAMBER_FAN_INDEX >= FAN_COUNT
+    #error "CHAMBER_FAN_INDEX (default: HOTENDS) must be less than the number of available fans. Increase NUM_M106_FANS, choose a lower CHAMBER_FAN_INDEX, or define more FANn_PIN."
+  #endif
+  #undef _CHAMBER_FAN_INDEX
+#endif
+
+/**
  * Limited number of servos
  */
 static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) is too large. The selected board only has " STRINGIFY(NUM_SERVO_PLUGS) " servos.");
@@ -1314,7 +1330,7 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
 #if ENABLED(DELTA)
   #if ANY(X_HOME_TO_MIN, Y_HOME_TO_MIN, Z_HOME_TO_MIN)
     #error "DELTA kinematics require homing "XYZ" axes to MAX. Set [XYZ]_HOME_DIR to 1."
-  #elif ENABLED(ENABLE_LEVELING_FADE_HEIGHT) && DISABLED(AUTO_BED_LEVELING_BILINEAR) && !UBL_SEGMENTED
+  #elif ENABLED(ENABLE_LEVELING_FADE_HEIGHT) && NONE(AUTO_BED_LEVELING_BILINEAR, AUTO_BED_LEVELING_UBL)
     #error "ENABLE_LEVELING_FADE_HEIGHT on DELTA requires AUTO_BED_LEVELING_BILINEAR or AUTO_BED_LEVELING_UBL."
   #elif ENABLED(DELTA_AUTO_CALIBRATION) && !(HAS_BED_PROBE || HAS_MARLINUI_MENU)
     #error "DELTA_AUTO_CALIBRATION requires a probe or LCD Controller."
@@ -1336,6 +1352,13 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
  */
 #if ENABLED(AXEL_TPARA) && !ALL(HOME_Z_FIRST, HOME_Y_BEFORE_X)
   #error "AXEL_TPARA requires both HOME_Z_FIRST and HOME_Y_BEFORE_X to be enabled."
+#endif
+
+/**
+ * Polar requirements
+ */
+#if ENABLED(POLAR_FEEDRATE_SCALING) && DISABLED(POLAR)
+  #error "POLAR_FEEDRATE_SCALING requires POLAR."
 #endif
 
 /**
@@ -2729,6 +2752,20 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
   #error "CONTROLLER_FAN_MIN_SOC_TEMP requires TEMP_SENSOR_SOC."
 #endif
 
+#if ENABLED(THERMAL_PROTECTION_STUCK_HEATER)
+  #if !defined(STUCK_HEATER_PERIOD) || STUCK_HEATER_PERIOD < 1
+    #error "THERMAL_PROTECTION_STUCK_HEATER requires a STUCK_HEATER_PERIOD of at least 1 second."
+  #elif ENABLED(THERMAL_PROTECTION_HOTENDS) && !(defined(STUCK_HOTEND_MIN_TEMP) && defined(STUCK_HOTEND_RISE))
+    #error "THERMAL_PROTECTION_STUCK_HEATER requires STUCK_HOTEND_MIN_TEMP and STUCK_HOTEND_RISE."
+  #elif ALL(HAS_HEATED_BED, THERMAL_PROTECTION_BED) && !(defined(STUCK_BED_MIN_TEMP) && defined(STUCK_BED_RISE))
+    #error "THERMAL_PROTECTION_STUCK_HEATER requires STUCK_BED_MIN_TEMP and STUCK_BED_RISE."
+  #elif (defined(STUCK_HOTEND_MIN_TEMP) && STUCK_HOTEND_MIN_TEMP < 1) || (defined(STUCK_BED_MIN_TEMP) && STUCK_BED_MIN_TEMP < 1)
+    #error "STUCK_HOTEND_MIN_TEMP and STUCK_BED_MIN_TEMP must be at least 1°C."
+  #elif (defined(STUCK_HOTEND_RISE) && STUCK_HOTEND_RISE < 1) || (defined(STUCK_BED_RISE) && STUCK_BED_RISE < 1)
+    #error "STUCK_HOTEND_RISE and STUCK_BED_RISE must be at least 1°C."
+  #endif
+#endif
+
 #if ENABLED(LASER_COOLANT_FLOW_METER) && !(PIN_EXISTS(FLOWMETER) && ENABLED(LASER_FEATURE))
   #error "LASER_COOLANT_FLOW_METER requires FLOWMETER_PIN and LASER_FEATURE."
 #endif
@@ -2902,6 +2939,10 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
 
 #if Z_HOME_TO_MAX && defined(Z_AFTER_HOMING) && DISABLED(ALLOW_Z_AFTER_HOMING)
   #error "Z_AFTER_HOMING shouldn't be used with Z max homing to keep 'G28 Z' safe for end-of-print usage. Define ALLOW_Z_AFTER_HOMING to allow this at your own risk."
+#endif
+
+#if Z_HOME_TO_MIN && defined(Z_AFTER_HOMING)
+  static_assert(Z_AFTER_HOMING >= Z_MIN_POS, "Z_AFTER_HOMING must not be less than Z_MIN_POS.");
 #endif
 
 // Dual/multiple endstops requirements
@@ -4519,7 +4560,7 @@ static_assert(_PLUS_TEST(3), "DEFAULT_MAX_ACCELERATION values must be positive."
   #undef _PIN_CONFLICT
 
   #ifdef LASER_SAFETY_TIMEOUT_MS
-    static_assert(LASER_SAFETY_TIMEOUT_MS < (DEFAULT_STEPPER_TIMEOUT_SEC) * 1000UL, "LASER_SAFETY_TIMEOUT_MS must be less than DEFAULT_STEPPER_TIMEOUT_SEC (" STRINGIFY(DEFAULT_STEPPER_TIMEOUT_SEC) " seconds)");
+    static_assert(!(DEFAULT_STEPPER_TIMEOUT_SEC) || LASER_SAFETY_TIMEOUT_MS < (DEFAULT_STEPPER_TIMEOUT_SEC) * 1000UL, "LASER_SAFETY_TIMEOUT_MS must be less than DEFAULT_STEPPER_TIMEOUT_SEC (" STRINGIFY(DEFAULT_STEPPER_TIMEOUT_SEC) " seconds)");
   #endif
 
 #endif

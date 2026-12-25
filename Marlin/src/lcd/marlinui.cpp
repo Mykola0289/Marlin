@@ -1775,7 +1775,7 @@ uint8_t expand_u8str_P(char * const outstr, PGM_P const ptpl, const int8_t ind, 
 
     va_list args;
     va_start(args, pfmt);
-    vsnprintf_P(status_message, MAX_MESSAGE_BYTES, pfmt, args);
+    mvsnprintf_P(status_message, MAX_MESSAGE_BYTES, pfmt, args);
     va_end(args);
     status_message.utrunc();
 
@@ -1842,10 +1842,10 @@ uint8_t expand_u8str_P(char * const outstr, PGM_P const ptpl, const int8_t ind, 
   // Send the status line as a host notification
   //
   void MarlinUI::_set_status(const char * const ustr, const bool, const bool pgm) {
-    host_notify(ustr);
+    pgm ? host_notify_P(ustr) : host_notify(ustr);
   }
   void MarlinUI::_set_alert(const char * const ustr, const int8_t, const bool pgm) {
-    host_notify(ustr);
+    pgm ? host_notify_P(ustr) : host_notify(ustr);
   }
   void MarlinUI::_set_status_and_level(const char * const ustr, const int8_t=0, const bool pgm) {
     pgm ? host_notify_P(ustr) : host_notify(ustr);
@@ -1855,7 +1855,7 @@ uint8_t expand_u8str_P(char * const outstr, PGM_P const ptpl, const int8_t ind, 
 
     va_list args;
     va_start(args, pfmt);
-    vsnprintf_P(&msg, 30, pfmt, args);
+    mvsnprintf_P(&msg, 30, pfmt, args);
     va_end(args);
     msg.utrunc();
 
@@ -1939,6 +1939,14 @@ uint8_t expand_u8str_P(char * const outstr, PGM_P const ptpl, const int8_t ind, 
   }
 
   void MarlinUI::resume_print() {
+    #if ALL(M600_PURGE_MORE_RESUMABLE, HAS_MARLINUI_MENU)
+      // A filament change is waiting at the "Purge More / Resume" menu, which was left with Back.
+      // Nothing is waiting for end_waiting() here, so show the menu again to get a response.
+      if (pause_menu_response == PAUSE_RESPONSE_WAIT_FOR) {
+        pause_show_message(PAUSE_MESSAGE_OPTION);
+        return;
+      }
+    #endif
     reset_status();
     TERN_(PARK_HEAD_ON_PAUSE, marlin.end_waiting());
     TERN_(HAS_MEDIA, if (card.isPaused()) queue.inject_P(M24_STR));
